@@ -1,0 +1,71 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ZCP Админка</title><link rel="manifest" href="/admin/manifest.webmanifest"><meta name="theme-color" content="#0e1620">
+<style>
+:root{--bg:#0e1620;--card:#172433;--line:#2a3b50;--tx:#e8f0f8;--mut:#8fa3b8;--ac:#4aa3ff;--ok:#3ecf8e;--bad:#ff5d5d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;padding-bottom:70px}
+header{padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;justify-content:space-between;align-items:center;background:#0b121a;position:sticky;top:0;z-index:5}
+h1{font-size:17px;margin:0}main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0b121a;color:var(--tx);font-size:16px;margin:4px 0}
+button{padding:11px 14px;border-radius:10px;border:0;background:var(--ac);color:#fff;font-size:15px;font-weight:600;margin:3px 0}
+button.s{background:#27384d}button.d{background:#a33}button.g{background:#1f8a5b}.row{display:flex;gap:8px}.row>*{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0b121a;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;padding:12px 2px;font-size:12px;color:var(--mut);margin:0}nav button.on{color:var(--ac)}
+.p{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.p:last-child{border:0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#556}.dot.on{background:var(--ok)}
+small,.m{color:var(--mut);font-size:12px}.msg{padding:9px 12px;border-radius:10px;margin:8px 0;background:#1c3a2c}.msg.e{background:#4a2020}
+.sel{outline:2px solid var(--ac)}code{background:#0b121a;padding:2px 6px;border-radius:6px;font-size:14px;user-select:all}
+</style></head><body>
+<header><h1>🛠 ZCP Админка</h1><button class="s" id="out" style="display:none;margin:0;padding:7px 12px">Выйти</button></header>
+<main id="m"></main><nav id="nav" style="display:none"></nav>
+<script>
+const $=s=>document.querySelector(s);let BASE=(()=>{try{return localStorage.getItem('zadm_s')||''}catch(e){return ''}})();if(!BASE&&/^https?:$/.test(location.protocol)&&!/^(file|null)/.test(location.origin))BASE='';const FILEMODE=!/^https?:$/.test(location.protocol)||location.hostname==='';let TOK=localStorage.getItem('zadm_t')||'',TAB='pl',SEL=null,DATA={pl:[],total:0,online:0},SHOP=null,MSG=null;
+const API=(p,b)=>fetch(BASE+'/api/admin/'+p,{method:b?'POST':'GET',headers:{'Authorization':'Bearer '+TOK,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===401){TOK='';localStorage.removeItem('zadm_t');render()}if(!r.ok)throw new Error(j.err||'Ошибка '+r.status);return j});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const note=(t,e)=>{MSG={t,e};render()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/admin/sw.js').catch(()=>{});
+const TABS=[['pl','👥','Игроки'],['gv','🎁','Выдать'],['sh','💎','Магазин'],['cd','🎟','Коды'],['sv','⚙','Сервер']];
+async function load(){try{if(TAB==='pl'||TAB==='gv'){const q=($('#q')||{}).value||'';DATA=await API('players?q='+encodeURIComponent(q))}if(TAB==='sh'&&!SHOP)SHOP=(await fetch(BASE+'/api/shop').then(r=>r.json()));render()}catch(e){note(e.message,1)}}
+function render(){
+ const m=$('#m');$('#out').style.display=TOK?'':'none';$('#nav').style.display=TOK?'flex':'none';
+ if(!TOK){m.innerHTML='<div class="card"><b>Вход</b>'+(FILEMODE||BASE?'<input id="sv" placeholder="Адрес сервера, https://..." value="'+BASE+'">':'')+'<input id="pw" type="password" placeholder="Пароль админа" autocomplete="current-password"><button id="go" style="width:100%">Войти</button><div id="e" class="m"></div><p class="m">Пароль задаётся на сервере (переменная ZCP_ADMIN_PASSWORD).</p></div>';
+  $('#go').onclick=async()=>{try{if($('#sv')){BASE=$('#sv').value.trim().replace(/\/+$/,'');try{localStorage.setItem('zadm_s',BASE)}catch(e){}}const j=await fetch(BASE+'/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('#pw').value})}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.err);return j});TOK=j.token;localStorage.setItem('zadm_t',TOK);load()}catch(e){$('#e').textContent=e.message}};return}
+ $('#nav').innerHTML=TABS.map(t=>`<button data-t="${t[0]}" class="${TAB===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('');
+ $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;MSG=null;load()});
+ let h=MSG?`<div class="msg ${MSG.e?'e':''}">${esc(MSG.t)}</div>`:'';
+ if(TAB==='pl'||TAB==='gv'){
+  h+=`<div class="card"><div class="row"><input id="q" placeholder="Поиск по нику или ID" value="${esc(($('#q')||{}).value||'')}"><button class="s" id="sq" style="flex:0 0 90px">Найти</button></div><small>Всего игроков: ${DATA.total} · онлайн: ${DATA.online}</small>`;
+  h+=DATA.players.map(p=>`<div class="p ${SEL===p.id?'sel':''}" data-id="${p.id}"><div><span class="dot ${p.online?'on':''}"></span><b>${esc(p.name)}</b>${p.ban?' 🚫':''}<br><small>${p.id.slice(0,8)}${p.room?' · комната '+p.room:''}${p.pending?' · ждёт выдачи: '+p.pending:''}</small></div><div>💎 ${p.z}</div></div>`).join('')||'<p class="m">Пока никого нет</p>';
+  h+='</div>';
+  if(TAB==='gv'){const p=DATA.players.find(x=>x.id===SEL);
+   h+=p?`<div class="card"><b>Выдать: ${esc(p.name)}</b> <small>(💎 ${p.z})</small>
+    <div class="row"><div><small>💎 Z-Coin (минус — забрать)</small><input id="gz" type="number" inputmode="numeric" placeholder="0"></div><div><small>₽ в игре</small><input id="gm" type="number" inputmode="numeric" placeholder="0"></div></div>
+    <small>Предметы (можно несколько)</small><div id="its" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0">${[['hook','🪝 Крюк'],['axe','🪓 Топор'],['ticket','🎫 Билет'],['food','🍽 Еда ×5'],['stam','💪 +50 сил'],['flat','🏠 Квартира'],['house','🏡 Дом'],['vehall','🚗 Весь транспорт']].map(i=>`<label style="background:#0b121a;padding:8px 10px;border-radius:10px"><input type="checkbox" value="${i[0]}" style="width:auto;margin:0 6px 0 0">${i[1]}</label>`).join('')}</div>
+    <input id="gv" placeholder="Машина по коду (необязательно)"><input id="gt" placeholder="Сообщение игроку (необязательно)">
+    <button class="g" id="dogive" style="width:100%">🎁 Выдать</button>
+    <div class="row"><button class="s" id="doban">${p.ban?'Разбанить':'🚫 Забанить'}</button><button class="s" id="dokick">Кикнуть</button></div></div>`:'<div class="card m">Выбери игрока в списке выше</div>'}
+ }
+ if(TAB==='sh'&&SHOP){h+=`<div class="card"><b>Цены на Z-Coin (₽)</b><p class="m">Это прайс: игрок платит тебе, ты выдаёшь Z-Coin во вкладке «Выдать» или отправляешь промокод.</p>`+SHOP.packs.map((p,i)=>`<div class="row"><input data-pk="${i}" data-f="z" type="number" value="${p.z}"><input data-pk="${i}" data-f="rub" type="number" value="${p.rub}"></div>`).join('')+`<small>Слева Z-Coin, справа цена в ₽</small></div>
+   <div class="card"><b>Что можно купить за Z-Coin</b>`+SHOP.items.map((p,i)=>`<div class="p"><div>${esc(p.ic)} ${esc(p.name)}<br><small>${esc(p.sku)}</small></div><div><input data-it="${i}" type="number" value="${p.price}" style="width:90px"></div></div>`).join('')+`</div><button id="svshop" style="width:100%">Сохранить цены</button>`}
+ if(TAB==='cd'){h+=`<div class="card"><b>Промокоды на Z-Coin</b><p class="m">Игрок вводит код в игре (Онлайн → Z-Coin). Один код — один раз.</p><div class="row"><input id="cz" type="number" placeholder="Сколько Z-Coin" inputmode="numeric"><input id="cn" type="number" placeholder="Сколько кодов" value="1"></div><button id="mkc" style="width:100%">Создать</button><div id="cl"></div></div>`}
+ if(TAB==='sv'){h+=`<div class="card"><b>Объявление всем онлайн</b><input id="bc" maxlength="200" placeholder="Текст"><button id="dobc" style="width:100%">📢 Отправить</button></div>
+  <div class="card"><b>Резервная копия</b><p class="m">На бесплатных хостингах данные могут пропасть при перезапуске. Скачивай копию и восстанавливай из неё.</p><button class="s" id="bk" style="width:100%">⬇ Скачать копию</button><input type="file" id="rf" accept=".json"><button class="s" id="rs" style="width:100%">⬆ Восстановить из файла</button></div>
+  <div class="card"><b>Журнал</b><div id="lg" class="m">загрузка…</div></div>`;setTimeout(async()=>{try{const j=await API('log');$('#lg').innerHTML=j.log.map(l=>`${new Date(l.t).toLocaleString('ru')} — ${esc(l.what)}`).join('<br>')||'пусто'}catch(e){}},0)}
+ m.innerHTML=h;wire()}
+function wire(){
+ const on=(s,f)=>{const e=$(s);if(e)e.onclick=f};
+ document.querySelectorAll('.p[data-id]').forEach(e=>e.onclick=()=>{SEL=e.dataset.id;render()});
+ on('#sq',()=>load());const q=$('#q');if(q)q.onkeydown=e=>{if(e.key==='Enter')load()};
+ on('#dogive',async()=>{try{const items=[...document.querySelectorAll('#its input:checked')].map(i=>i.value);const v=$('#gv').value.trim();if(v)items.push('veh:'+v);
+   const j=await API('give',{id:SEL,z:+$('#gz').value||0,money:+$('#gm').value||0,items,msg:$('#gt').value});MSG={t:'Выдано ✔',e:0};load()}catch(e){note(e.message,1)}});
+ on('#doban',async()=>{const p=DATA.players.find(x=>x.id===SEL);try{await API('ban',{id:SEL,ban:!p.ban});MSG={t:'Готово',e:0};load()}catch(e){note(e.message,1)}});
+ on('#dokick',async()=>{try{await API('kick',{id:SEL});note('Кикнут',0)}catch(e){note(e.message,1)}});
+ on('#svshop',async()=>{try{document.querySelectorAll('[data-pk]').forEach(i=>SHOP.packs[i.dataset.pk][i.dataset.f]=+i.value);document.querySelectorAll('[data-it]').forEach(i=>SHOP.items[i.dataset.it].price=+i.value);const j=await API('shop',{shop:SHOP});SHOP=j.shop;note('Цены сохранены',0)}catch(e){note(e.message,1)}});
+ on('#mkc',async()=>{try{const j=await API('codes',{z:+$('#cz').value,count:+$('#cn').value});$('#cl').innerHTML='<p class="m">Скопируй и отправь игрокам:</p>'+j.codes.map(c=>`<div><code>${c}</code></div>`).join('')}catch(e){note(e.message,1)}});
+ on('#dobc',async()=>{try{await API('broadcast',{s:$('#bc').value});note('Отправлено',0)}catch(e){note(e.message,1)}});
+ on('#bk',async()=>{try{const r=await fetch(BASE+'/api/admin/backup',{headers:{Authorization:'Bearer '+TOK}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='zcp-backup.json';a.click()}catch(e){note(e.message,1)}});
+ on('#rs',async()=>{try{const f=$('#rf').files[0];if(!f)return note('Выбери файл копии',1);if(!confirm('Заменить все данные сервера данными из файла?'))return;await API('restore',{db:JSON.parse(await f.text())});note('Восстановлено',0)}catch(e){note(e.message,1)}});
+}
+$('#out').onclick=()=>{TOK='';localStorage.removeItem('zadm_t');render()};
+TOK?load():render();setInterval(()=>{if(TOK&&(TAB==='pl'||TAB==='gv')&&!document.activeElement.matches('input'))load()},8000);
+</script></body></html>

@@ -1,0 +1,9 @@
+{
+  "name": "zcp-server",
+  "version": "1.0.0",
+  "description": "ZCP: онлайн-сервер, Z-Coin и админка",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}
